@@ -33,6 +33,13 @@
       sont le MÊME fichier widget.js, configuré différemment par attributs data-*.
     </p>
 
+    <p class="note">
+      v2 : si le site a un planning (onglet Planning du dashboard), les widgets
+      table et rendez-vous affichent des <strong>créneaux cliquables</strong>
+      après le choix d'une date (les complets sont grisés). Sans planning
+      configuré : champ heure libre, comme avant.
+    </p>
+
     <section>
       <h2>Réserver une chambre</h2>
       <div id="widget-chambres"></div>
@@ -41,6 +48,11 @@
     <section>
       <h2>Réserver une table</h2>
       <div id="widget-table"></div>
+    </section>
+
+    <section>
+      <h2>Prendre rendez-vous (mode rdv — ex. spa du chalet)</h2>
+      <div id="widget-rdv"></div>
     </section>
   </main>
 
@@ -61,6 +73,15 @@
     data-mode="restaurant"
     data-couleur="#8a4d1f"
     data-cible="#widget-table"></script>
+
+  <!-- Intégration n°3 : mode rdv (coiffeur, spa, soins...) -->
+  <script
+    src="./widget.js"
+    data-api="http://localhost:3000"
+    data-cle="lead_NQWb8e_FtJfzTVTQ0Y2hmAmMJF9M9FZY"
+    data-mode="rdv"
+    data-couleur="#3d6b4f"
+    data-cible="#widget-rdv"></script>
 
   <!-- Tracker de visites sans cookies (projet 10) : chaque ouverture de cette
        page compte une visite dans l'onglet Suivi du dashboard -->

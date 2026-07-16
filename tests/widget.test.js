@@ -74,3 +74,53 @@ test("TEXTES : les deux modes ont leurs libellés", () => {
   assert.ok(TEXTES.hebergement.titre && TEXTES.restaurant.titre);
   assert.notEqual(TEXTES.hebergement.dateDebut, TEXTES.restaurant.nbPersonnes);
 });
+
+// ============================== v2 : créneaux & mode rdv =========================
+
+const { etatCreneau } = require("../widget.js");
+
+const RDV_OK = {
+  nom: "Léa",
+  email: "lea@exemple.fr",
+  nbPersonnes: "1",
+  dateDebut: "2026-07-20",
+  heure: "10:00",
+};
+
+test("validerChamps : rdv valide (heure libre) → aucune erreur", () => {
+  assert.deepEqual(validerChamps(RDV_OK, "rdv", MAINTENANT), []);
+});
+
+test("validerChamps avec créneaux : exige un créneau choisi, plus d'heure libre", () => {
+  const sansCreneau = { ...RESTAURANT_OK, heure: "" };
+  const erreurs = validerChamps(sansCreneau, "restaurant", MAINTENANT, true);
+  assert.ok(erreurs.some((e) => /créneau/.test(e)));
+  assert.ok(!erreurs.some((e) => /heure/i.test(e))); // l'heure n'est plus exigée
+
+  const avecCreneau = { ...sansCreneau, creneauIso: "2026-07-20T17:30:00.000Z" };
+  assert.deepEqual(validerChamps(avecCreneau, "restaurant", MAINTENANT, true), []);
+});
+
+test("construirePayload : le créneau choisi devient dateDebut tel quel", () => {
+  const p = construirePayload(
+    { ...RESTAURANT_OK, heure: "", creneauIso: "2026-07-20T17:30:00.000Z" },
+    "restaurant"
+  );
+  assert.equal(p.dateDebut, "2026-07-20T17:30:00.000Z");
+});
+
+test("construirePayload : rdv → pas de dateFin, type rdv", () => {
+  const p = construirePayload(RDV_OK, "rdv");
+  assert.equal(p.type, "rdv");
+  assert.equal(p.dateFin, undefined);
+});
+
+test("etatCreneau : libre / insuffisant / complet", () => {
+  assert.equal(etatCreneau({ restant: 10 }, 4), "libre");
+  assert.equal(etatCreneau({ restant: 2 }, 4), "insuffisant");
+  assert.equal(etatCreneau({ restant: 0 }, 1), "complet");
+});
+
+test("TEXTES : le mode rdv a ses libellés", () => {
+  assert.ok(TEXTES.rdv.titre && TEXTES.rdv.heure && TEXTES.rdv.bouton);
+});
