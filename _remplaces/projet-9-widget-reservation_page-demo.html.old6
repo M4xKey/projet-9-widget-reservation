@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="fr">
+<!-- Page de démonstration du widget : simule un site client QUELCONQUE
+     (pas fait avec le starter) qui embarque le widget en 2 lignes.
+     Utilisation :
+       1. Backend démarré (3-demarrer.bat du projet 7)
+       2. La clé API du site « Chalet des Aiguilles (démo) » est déjà configurée
+          ci-dessous (créée dans le dashboard le 15/07/2026)
+       3. Ouvrir ce fichier dans un navigateur (double-clic) -->
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Démo — Le Chalet des Aiguilles (site client fictif)</title>
+  <style>
+    body { font-family: Georgia, serif; margin: 0; background: #eef2f4; color: #223; }
+    header { background: #1d3a4a; color: #fff; padding: 40px 20px; text-align: center; }
+    main { max-width: 900px; margin: 30px auto; padding: 0 20px; display: grid; grid-template-columns: 1fr 1fr; gap: 30px; align-items: start; }
+    @media (max-width: 760px) { main { grid-template-columns: 1fr; } }
+    .note { grid-column: 1 / -1; background: #fff8e1; border: 1px solid #e0c169; border-radius: 8px; padding: 10px 14px; font-size: 0.9rem; font-family: system-ui, sans-serif; }
+    h2 { font-size: 1.1rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Le Chalet des Aiguilles</h1>
+    <p>Chambres d'hôtes &amp; table savoyarde — Chamonix (site client fictif)</p>
+  </header>
+
+  <main>
+    <p class="note">
+      Démo : la clé API du site « Chalet des Aiguilles (démo) » est déjà configurée
+      (backend requis sur localhost:3000). Les deux widgets ci-dessous
+      sont le MÊME fichier widget.js, configuré différemment par attributs data-*.
+    </p>
+
+    <p class="note">
+      v2 : si le site a un planning (onglet Planning du dashboard), les widgets
+      table et rendez-vous affichent des <strong>créneaux cliquables</strong>
+      après le choix d'une date (les complets sont grisés). Sans planning
+      configuré : champ heure libre, comme avant.
+    </p>
+
+    <p class="note">
+      v3 : si le restaurant a dessiné un <strong>plan de salle</strong> (onglet
+      Salle du dashboard), le widget « table » affiche le plan cliquable une fois
+      le créneau choisi — le client sélectionne sa table (façon plan d'avion),
+      voit l'éventuel supplément en euros et peut choisir « Peu importe ».
+    </p>
+
+    <section>
+      <h2>Réserver une chambre</h2>
+      <div id="widget-chambres"></div>
+    </section>
+
+    <section>
+      <h2>Réserver une table</h2>
+      <div id="widget-table"></div>
+    </section>
+
+    <section>
+      <h2>Prendre rendez-vous (mode rdv — ex. spa du chalet)</h2>
+      <div id="widget-rdv"></div>
+    </section>
+  </main>
+
+  <!-- Intégration n°1 : mode hébergement -->
+  <script
+    src="./widget.js"
+    data-api="http://localhost:3000"
+    data-cle="lead_NQWb8e_FtJfzTVTQ0Y2hmAmMJF9M9FZY"
+    data-mode="hebergement"
+    data-couleur="#1d3a4a"
+    data-cible="#widget-chambres"></script>
+
+  <!-- Intégration n°2 : mode restaurant, autre couleur -->
+  <script
+    src="./widget.js"
+    data-api="http://localhost:3000"
+    data-cle="lead_NQWb8e_FtJfzTVTQ0Y2hmAmMJF9M9FZY"
+    data-mode="restaurant"
+    data-couleur="#8a4d1f"
+    data-cible="#widget-table"></script>
+
+  <!-- Intégration n°3 : mode rdv (coiffeur, spa, soins...) -->
+  <script
+    src="./widget.js"
+    data-api="http://localhost:3000"
+    data-cle="lead_NQWb8e_FtJfzTVTQ0Y2hmAmMJF9M9FZY"
+    data-mode="rdv"
+    data-couleur="#3d6b4f"
+    data-cible="#widget-rdv"></script>
+
+  <!-- Tracker de visites sans cookies (projet 10) : chaque ouverture de cette
+       page compte une visite dans l'onglet Suivi du dashboard -->
+  <script
+    src="../projet-10-suivi-local/tracker.js"
+    data-api="http://localhost:3000"
+    data-cle="lead_NQWb8e_FtJfzTVTQ0Y2hmAmMJF9M9FZY" defer></script>
+</body>
+</html>

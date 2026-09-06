@@ -38,14 +38,22 @@ Règle de capacité : une demande **en attente** bloque ses places pendant un d�
 
 **Sans planning configuré — ou si l'API est injoignable — le widget retombe sur le champ heure libre d'origine : aucun site existant ne casse.** Le mode `hebergement` n'est pas concerné par les créneaux.
 
+## v3 — sélection de table (mode restaurant)
+
+Si le restaurateur a dessiné un **plan de salle** dans le dashboard (onglet Salle), une fois le créneau choisi le widget appelle `GET /plan` et affiche un **plan cliquable façon plan d'avion** : chaque table est libre, occupée (elle a déjà une réservation qui chevauche ce créneau) ou trop petite pour le groupe (grisée, barrée). Le client sélectionne sa table, voit l'éventuel **supplément en euros**, et peut toujours cliquer « Peu importe » (la sélection est optionnelle).
+
+Le supplément est **figé** au moment de la demande (le prix affiché fait foi) et encaissé selon le réglage du restaurant : **sur place**, ou **en ligne** — dans ce cas un lien Stripe part dans l'email de confirmation (jamais avant, donc aucun remboursement à gérer si le restaurateur refuse ; l'argent va directement sur son compte Stripe, sans commission). À la confirmation, le restaurateur peut re-proposer une autre table depuis l'onglet Demandes.
+
+Occupation d'une table : deux réservations se gênent si leurs créneaux sont à moins de la **durée d'occupation** réglée par site (défaut 1 h 30). Même règle de blocage que la capacité (confirmée bloque, en attente bloque pendant le délai, refusée libère). Le backend revalide à l'envoi (409 si la table est partie entre-temps → le plan se rafraîchit). **Sans table active — ou si l'API est muette — aucune étape en plus : le widget se comporte comme en v2.**
+
 ## Tester
 
-- `1-tester.bat` : 12 tests node:test du cœur (validation, payloads, créneaux, honeypot).
+- `1-tester.bat` : 18 tests node:test du cœur (validation, payloads, créneaux, honeypot, plan de salle + suppléments).
 - `page-demo.html` : un faux site client avec TROIS widgets (chambres + table + rdv). Backend démarré, clé API du dashboard configurée, double-cliquer la page.
 
 ## Mise à jour requise côté backend et dashboard
 
-Ce widget s'appuie sur des ajouts livrés en même temps que lui : lancer `5-mettre-a-jour-base.bat` dans `projet-7-backend-leads` (migration plages/fermetures + 69 tests), et relancer `1-installer-et-tester.bat` dans `projet-8-admin-leads` (onglets Demandes et Planning).
+Ce widget s'appuie sur des ajouts livrés en même temps que lui : lancer `5-mettre-a-jour-base.bat` dans `projet-7-backend-leads` (migration plan de salle + 147 tests), et relancer `1-installer-et-tester.bat` dans `projet-8-admin-leads` (onglets Demandes, Planning et Salle).
 
 ## Vendable en produit
 

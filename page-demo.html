@@ -40,6 +40,13 @@
       configuré : champ heure libre, comme avant.
     </p>
 
+    <p class="note">
+      v3 : si le restaurant a dessiné un <strong>plan de salle</strong> (onglet
+      Salle du dashboard), le widget « table » affiche le plan cliquable une fois
+      le créneau choisi — le client sélectionne sa table (façon plan d'avion),
+      voit l'éventuel supplément en euros et peut choisir « Peu importe ».
+    </p>
+
     <section>
       <h2>Réserver une chambre</h2>
       <div id="widget-chambres"></div>
@@ -89,5 +96,14 @@
     src="../projet-10-suivi-local/tracker.js"
     data-api="http://localhost:3000"
     data-cle="lead_NQWb8e_FtJfzTVTQ0Y2hmAmMJF9M9FZY" defer></script>
+
+  <!-- Assistant chat (v1) : bulle flottante en bas à droite. Répond aux
+       questions du client à partir de la fiche du restaurant (dashboard). -->
+  <script
+    src="./chat.js"
+    data-api="http://localhost:3000"
+    data-cle="lead_NQWb8e_FtJfzTVTQ0Y2hmAmMJF9M9FZY"
+    data-couleur="#8a4d1f"
+    data-nom="Le Chalet des Aiguilles"></script>
 </body>
 </html>

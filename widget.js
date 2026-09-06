@@ -22,6 +22,14 @@
    l'appel échoue — il retombe sur le champ heure libre d'origine : rien ne
    casse pour les sites existants.
 
+   v3 (plan de salle) : mode "restaurant" uniquement, si le commerçant a dessiné
+   un plan de salle dans son dashboard, une fois le créneau choisi le widget
+   interroge GET /plan et affiche un PLAN CLIQUABLE façon plan d'avion : chaque
+   table (libre / occupée / trop petite / choisie), son éventuel supplément en
+   euros, et un bouton "Peu importe". La sélection est OPTIONNELLE — le client
+   peut toujours laisser le restaurant choisir. Sans plan configuré ou si
+   l'appel échoue : aucune étape en plus, comportement v2 inchangé.
+
    Le cœur (validation, construction du payload, état d'une pastille) est
    exposé en bas de fichier pour les tests node:test — le navigateur, lui,
    n'exécute que l'IIFE.
@@ -46,6 +54,10 @@
       heure: "Heure",
       nbPersonnes: "Couverts",
       bouton: "Demander cette table",
+      plan: "Choisissez votre table",
+      peuImporte: "Peu importe la table",
+      surPlace: "à régler sur place",
+      enLigne: "payable en ligne après confirmation",
     },
     rdv: {
       titre: "Prendre rendez-vous",
@@ -121,9 +133,95 @@
           ? new Date(valeurs.dateDebut + "T" + valeurs.heure).toISOString()
           : new Date(valeurs.dateDebut).toISOString(),
       dateFin: mode === "hebergement" ? new Date(valeurs.dateFin).toISOString() : undefined,
+      // Sélection de table (v3) : absente = "peu importe", le backend l'ignore.
+      tableId: valeurs.tableId ? Number(valeurs.tableId) : undefined,
       // Honeypot : transmis tel quel — vide pour un humain
       "site-web": valeurs["site-web"] || "",
     };
+  }
+
+  // --- Plan de salle (v3) : fonctions pures ---------------------------------
+
+  /** "8,50 €" / "8 €" — montant du supplément côté widget (pas d'Intl garanti). */
+  function formaterSupplement(euros) {
+    var n = Number(euros) || 0;
+    if (n <= 0) return "";
+    if (n % 1 === 0) return "+" + n + " €";
+    return "+" + n.toFixed(2).replace(".", ",") + " €";
+  }
+
+  /**
+   * État d'affichage d'une table sur le plan, pour un groupe donné :
+   * "choisie" (sélectionnée), "occupee" (prise sur ce créneau), "trop-petite"
+   * (capacité < groupe), "libre" sinon.
+   */
+  function etatTable(table, nbPersonnes, tableChoisieId) {
+    if (tableChoisieId != null && String(table.id) === String(tableChoisieId)) {
+      return "choisie";
+    }
+    if (!table.libre) return "occupee";
+    if (nbPersonnes && table.capacite < Number(nbPersonnes)) return "trop-petite";
+    return "libre";
+  }
+
+  /** Récap texte de la table choisie (affiché avant l'envoi et dans le titre). */
+  function recapTable(table, paiementSupplement, textes) {
+    if (!table) return textes.peuImporte;
+    var base = "Table " + table.nom + (table.zone ? " · " + table.zone : "");
+    var sup = formaterSupplement(table.supplementEuros);
+    if (!sup) return base;
+    var comment = paiementSupplement === "en_ligne" ? textes.enLigne : textes.surPlace;
+    return base + " · " + sup + " (" + comment + ")";
+  }
+
+  var PLAN_CELLULE = 46; // px par case de la grille
+
+  /**
+   * Construit le SVG du plan de salle. Pur : rend une chaîne, testable.
+   * Chaque table porte data-table-id et une classe d'état ; le clic est câblé
+   * côté navigateur. Les tables occupées/trop petites sont non sélectionnables.
+   */
+  function construireSvgPlan(plan, tables, nbPersonnes, tableChoisieId, couleur) {
+    var largeur = plan.colonnes * PLAN_CELLULE;
+    var hauteur = plan.lignes * PLAN_CELLULE;
+    var formes = tables
+      .map(function (t) {
+        var etat = etatTable(t, nbPersonnes, tableChoisieId);
+        var indispo = etat === "occupee" || etat === "trop-petite";
+        var x = t.x * PLAN_CELLULE + 3;
+        var y = t.y * PLAN_CELLULE + 3;
+        var w = (t.largeur || 1) * PLAN_CELLULE - 6;
+        var h = (t.hauteur || 1) * PLAN_CELLULE - 6;
+        var cx = x + w / 2;
+        var cy = y + h / 2;
+        var remplissage = etat === "choisie" ? couleur : "#ffffff";
+        var texteCouleur = etat === "choisie" ? "#ffffff" : indispo ? "#9aa2a8" : "#223";
+        var forme =
+          t.forme === "rond"
+            ? '<ellipse cx="' + cx + '" cy="' + cy + '" rx="' + w / 2 + '" ry="' + h / 2 + '"'
+            : '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="6"';
+        var sup = formaterSupplement(t.supplementEuros);
+        return (
+          '<g class="rw-table rw-table-' + etat + '" data-table-id="' + t.id + '"' +
+          (indispo ? "" : ' tabindex="0" role="button"') +
+          ' aria-label="Table ' + t.nom + (sup ? " " + sup : "") + '">' +
+          forme + ' fill="' + remplissage + '" stroke="' + (etat === "choisie" ? couleur : "#c3c9cd") +
+          '" stroke-width="1.5"' + (indispo ? ' stroke-dasharray="4 3"' : "") + "/>" +
+          '<text x="' + cx + '" y="' + (sup ? cy - 2 : cy + 4) +
+          '" text-anchor="middle" font-size="13" font-weight="700" fill="' + texteCouleur + '">' +
+          t.nom + "</text>" +
+          (sup
+            ? '<text x="' + cx + '" y="' + (cy + 12) +
+              '" text-anchor="middle" font-size="10" fill="' + texteCouleur + '">' + sup + "</text>"
+            : "") +
+          "</g>"
+        );
+      })
+      .join("");
+    return (
+      '<svg class="rw-plan-svg" viewBox="0 0 ' + largeur + " " + hauteur +
+      '" width="100%" role="group" aria-label="Plan de salle">' + formes + "</svg>"
+    );
   }
 
   /**
@@ -186,7 +284,21 @@
       ".rw-creneau[disabled]{opacity:.4;cursor:not-allowed;text-decoration:line-through}" +
       ".rw-creneau[aria-pressed=true]{color:#fff;border-color:transparent}" +
       ".rw-note{font-size:.8rem;color:#666;margin:6px 0 0}" +
-      ".rw-libelle{width:100%;font-size:.75rem;font-weight:600;color:#666;margin:4px 0 0}";
+      ".rw-libelle{width:100%;font-size:.75rem;font-weight:600;color:#666;margin:4px 0 0}" +
+      ".rw-zone-plan{margin-top:12px}" +
+      ".rw-plan-cadre{border:1px solid #e2e6e9;border-radius:10px;padding:8px;background:#f7f9fa;overflow:auto}" +
+      ".rw-plan-svg{display:block;max-width:100%}" +
+      ".rw-table{cursor:pointer}" +
+      ".rw-table-occupee,.rw-table-trop-petite{cursor:not-allowed}" +
+      ".rw-table:not(.rw-table-occupee):not(.rw-table-trop-petite):hover text{fill:#000}" +
+      ".rw-table[tabindex]:focus{outline:2px solid #2563eb;outline-offset:2px}" +
+      ".rw-plan-legende{display:flex;flex-wrap:wrap;gap:10px;font-size:.72rem;color:#555;margin:6px 0 0}" +
+      ".rw-plan-legende span{display:inline-flex;align-items:center;gap:4px}" +
+      ".rw-pastille-l{width:11px;height:11px;border-radius:3px;border:1px solid #c3c9cd;background:#fff}" +
+      ".rw-pastille-o{width:11px;height:11px;border-radius:3px;border:1px dashed #9aa2a8;background:#eef1f2}" +
+      ".rw-plan-choix{font-size:.85rem;font-weight:600;margin:8px 0 0}" +
+      ".rw-peu-importe{margin-top:6px;padding:5px 12px;border:1px solid #ccc;border-radius:999px;background:#fff;font:inherit;font-size:.82rem;cursor:pointer}" +
+      ".rw-peu-importe[aria-pressed=true]{color:#fff;border-color:transparent}";
     document.head.appendChild(style);
   }
 
@@ -206,6 +318,8 @@
       (estAvecHeure
         ? '<div class="rw-zone-heure"><p class="rw-note">Choisissez une date pour voir les disponibilités.</p></div>'
         : '<label>' + t.nbPersonnes + '</label><input type="number" name="nbPersonnes" min="1" max="100" value="2" required>') +
+      // Plan de salle (v3, restaurant uniquement) : rempli après le choix du créneau
+      (config.mode === "restaurant" ? '<div class="rw-zone-plan"></div>' : "") +
       '<div class="rw-ligne"><div><label>Nom</label><input type="text" name="nom" autocomplete="name" required></div>' +
       '<div><label>Téléphone (optionnel)</label><input type="tel" name="telephone" autocomplete="tel"></div></div>' +
       '<label>Email</label><input type="email" name="email" autocomplete="email" required>' +
@@ -225,11 +339,28 @@
     var creneauxCourants = [];
     var creneauChoisi = null; // ISO du créneau sélectionné
 
+    // ---- état v3 : plan de salle (restaurant uniquement) --------------------
+    var zonePlan = form.querySelector(".rw-zone-plan"); // null hors restaurant
+    var planActif = false; // le site a dessiné un plan → tables affichées
+    var planCourant = null; // { colonnes, lignes }
+    var tablesCourantes = [];
+    var paiementSupplement = "sur_place";
+    var tableChoisie = null; // id de la table sélectionnée, null = "peu importe"
+
     function heureLibre() {
       // Fallback : champ heure libre (comportement d'origine).
       avecCreneaux = false;
       creneauChoisi = null;
       zoneHeure.innerHTML = '<label>' + t.heure + '</label><input type="time" name="heure" required>';
+      // v3 : même sans planning de créneaux, un plan de salle peut exister —
+      // on le charge dès que date + heure libre sont saisies.
+      var heureInput = zoneHeure.querySelector('[name="heure"]');
+      if (heureInput && config.mode === "restaurant") {
+        heureInput.addEventListener("change", function () {
+          reinitPlan();
+          chargerPlan(instantCourant());
+        });
+      }
     }
 
     function peindrePastilles() {
@@ -260,8 +391,94 @@
         pastille.addEventListener("click", function () {
           creneauChoisi = pastille.getAttribute("data-iso");
           peindrePastilles();
+          chargerPlan(creneauChoisi); // v3 : le créneau connu, on montre les tables
         });
       });
+    }
+
+    // ---- v3 : plan de salle -------------------------------------------------
+    function reinitPlan() {
+      planActif = false;
+      tableChoisie = null;
+      tablesCourantes = [];
+      if (zonePlan) zonePlan.innerHTML = "";
+    }
+
+    function instantCourant() {
+      if (creneauChoisi) return creneauChoisi;
+      var date = form.querySelector('[name="dateDebut"]').value;
+      var heureEl = form.querySelector('[name="heure"]');
+      if (date && heureEl && heureEl.value) {
+        return new Date(date + "T" + heureEl.value).toISOString();
+      }
+      return null;
+    }
+
+    function peindrePlan() {
+      if (!zonePlan) return;
+      var nb = Number(form.querySelector('[name="nbPersonnes"]').value) || 1;
+      var svg = construireSvgPlan(planCourant, tablesCourantes, nb, tableChoisie, config.couleur);
+      var tableObj = tablesCourantes.filter(function (x) {
+        return String(x.id) === String(tableChoisie);
+      })[0] || null;
+
+      zonePlan.innerHTML =
+        "<label>" + t.plan + "</label>" +
+        '<div class="rw-plan-cadre">' + svg + "</div>" +
+        '<div class="rw-plan-legende">' +
+        '<span><span class="rw-pastille-l"></span>Libre</span>' +
+        '<span><span class="rw-pastille-o"></span>Occupée / trop petite</span>' +
+        "</div>" +
+        '<button type="button" class="rw-peu-importe" aria-pressed="' +
+        (tableChoisie == null ? "true" : "false") + '"' +
+        (tableChoisie == null ? ' style="background:' + config.couleur + '"' : "") +
+        ">" + t.peuImporte + "</button>" +
+        '<p class="rw-plan-choix">' + recapTable(tableObj, paiementSupplement, t) + "</p>";
+
+      zonePlan.querySelectorAll(".rw-table").forEach(function (g) {
+        if (
+          g.classList.contains("rw-table-occupee") ||
+          g.classList.contains("rw-table-trop-petite")
+        ) return; // non sélectionnable
+        var choisir = function () {
+          tableChoisie = g.getAttribute("data-table-id");
+          peindrePlan();
+        };
+        g.addEventListener("click", choisir);
+        g.addEventListener("keydown", function (e) {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            choisir();
+          }
+        });
+      });
+      zonePlan.querySelector(".rw-peu-importe").addEventListener("click", function () {
+        tableChoisie = null;
+        peindrePlan();
+      });
+    }
+
+    function chargerPlan(creneauIso) {
+      if (!zonePlan || config.mode !== "restaurant" || !creneauIso) return;
+      zonePlan.innerHTML = '<p class="rw-note">Chargement du plan de salle…</p>';
+      tableChoisie = null;
+
+      fetch(config.api + "/plan?creneau=" + encodeURIComponent(creneauIso), {
+        headers: { "X-Api-Key": config.cle },
+      })
+        .then(function (res) {
+          if (!res.ok) throw new Error("plan indisponible");
+          return res.json();
+        })
+        .then(function (corps) {
+          if (!corps.planConfigure) return reinitPlan(); // pas de plan : rien de plus
+          planActif = true;
+          planCourant = corps.plan;
+          tablesCourantes = corps.tables;
+          paiementSupplement = corps.paiementSupplement || "sur_place";
+          peindrePlan();
+        })
+        .catch(reinitPlan); // API muette : on ne bloque jamais le client
     }
 
     function chargerDisponibilites() {
@@ -269,6 +486,7 @@
       if (!date) return;
       zoneHeure.innerHTML = '<p class="rw-note">Recherche des disponibilités…</p>';
       creneauChoisi = null;
+      reinitPlan(); // changer de date invalide la sélection de table
 
       fetch(config.api + "/disponibilites?date=" + encodeURIComponent(date) + "&mode=" + config.mode, {
         headers: { "X-Api-Key": config.cle },
@@ -290,6 +508,7 @@
       form.querySelector('[name="dateDebut"]').addEventListener("change", chargerDisponibilites);
       form.querySelector('[name="nbPersonnes"]').addEventListener("change", function () {
         if (avecCreneaux) peindrePastilles(); // re-griser selon la taille du groupe
+        if (planActif) peindrePlan(); // re-griser les tables trop petites
       });
     }
 
@@ -301,6 +520,7 @@
         valeurs[k] = v;
       });
       if (avecCreneaux) valeurs.creneauIso = creneauChoisi;
+      if (planActif && tableChoisie != null) valeurs.tableId = tableChoisie;
 
       var erreurs = validerChamps(valeurs, config.mode, undefined, avecCreneaux);
       if (erreurs.length > 0) {
@@ -320,8 +540,11 @@
         .then(function (res) {
           if (!res.ok) {
             return res.json().then(function (corps) {
-              // 409 = créneau parti entre-temps : on rafraîchit les pastilles.
-              if (res.status === 409 && avecCreneaux) chargerDisponibilites();
+              // 409 = créneau OU table parti(e) entre-temps : on rafraîchit.
+              if (res.status === 409) {
+                if (avecCreneaux) chargerDisponibilites();
+                else if (planActif) chargerPlan(instantCourant());
+              }
               throw new Error(corps.message || "Envoi impossible");
             });
           }
@@ -340,6 +563,16 @@
 
   // --- Export pour les tests node (invisible côté navigateur) -----------------
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { validerChamps, construirePayload, etatCreneau, TEXTES };
+    module.exports = {
+      validerChamps,
+      construirePayload,
+      etatCreneau,
+      TEXTES,
+      // v3 : plan de salle
+      formaterSupplement,
+      etatTable,
+      recapTable,
+      construireSvgPlan,
+    };
   }
 })();
